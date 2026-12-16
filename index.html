@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Basho</title>
+<meta name="description" content="Catálogo de lugares de Tokio y Kioto para deslizar: likeás lo que te gusta, se guarda en una lista y te recomienda según tus gustos.">
+<meta name="theme-color" content="#e60012">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Basho">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0f1013);--ink:light-dark(#121316,#f2f1ec);--soft:light-dark(#6b6e76,#9a9da5);
+--line:light-dark(#e6e6e3,#26282e);--card:light-dark(#f5f5f2,#17191d);--red:#e60012;
+--disp:"Dela Gothic One","Zen Kaku Gothic New",sans-serif;--body:"Zen Kaku Gothic New",system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--body);overflow-x:clip;min-height:100vh}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;-webkit-tap-highlight-color:transparent}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+input{font:inherit;font-size:16px;color:inherit}
+.wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+
+header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;align-items:center;gap:14px;height:60px}
+.brand{display:flex;align-items:center;gap:10px;font:22px var(--disp);white-space:nowrap}
+.brand b{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--red);color:#fff;font:15px var(--disp)}
+.hd{margin-left:auto;display:flex;align-items:center;gap:8px}
+.seg{display:inline-flex;background:var(--card);border-radius:999px;padding:4px;gap:2px}
+.seg button{padding:6px 14px;border-radius:999px;font-weight:700;color:var(--soft);min-height:38px}
+.seg button[aria-pressed=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px #0002}
+.saved-n{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:999px;font-weight:700}
+.saved-n:hover{background:var(--card)}
+.saved-n b{color:var(--red)}
+.gear{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--soft)}
+.gear:hover{background:var(--card)}
+@media(max-width:600px){.brand span{display:none}.seg button{padding:6px 11px}}
+
+main{padding:28px 0 60px}
+.grid{display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:56px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr);gap:44px}main{padding-top:16px}}
+.deck{position:relative;height:min(calc((100vw - 40px) * 4 / 3),calc(100svh - 210px),587px);min-height:380px;max-width:440px;margin:0 auto;width:100%}
+.pc{position:absolute;inset:0;border-radius:24px;overflow:hidden;background:var(--pc,var(--card));touch-action:pan-y;user-select:none;-webkit-user-select:none;box-shadow:0 10px 30px #0002;cursor:grab}
+.pc.under{transform:scale(.95) translateY(14px);opacity:.7;pointer-events:none}
+.pc.drag{cursor:grabbing}
+.pc.snap{transition:transform .25s}
+.pc.fly{transition:transform .3s ease-in,opacity .3s}
+.pc img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;opacity:0;transition:opacity .25s}
+.pc img.on{opacity:1}
+.pc .none{position:absolute;inset:0;display:flex;align-items:flex-start;justify-content:flex-end;padding:26px 24px}
+.pc .none span{font-family:var(--disp);line-height:1.1;color:#fff;writing-mode:vertical-rl;max-height:56%;overflow:hidden}
+.pc .shade{position:absolute;inset:0;background:linear-gradient(to top,#000d 0%,#0008 34%,#0000 60%),linear-gradient(to bottom,#0006,#0000 18%)}
+.pc .bars{position:absolute;top:10px;left:14px;right:14px;display:flex;gap:4px}
+.pc .bars i{flex:1;height:3px;border-radius:3px;background:#fff5}
+.pc .bars i.on{background:#fff}
+.pc .meta{position:absolute;left:0;right:0;bottom:0;padding:22px;color:#fff;pointer-events:none}
+.pc .kc{display:inline-flex;font-size:13px;font-weight:700;padding:4px 10px;border-radius:999px;background:#fff2;backdrop-filter:blur(6px)}
+.pc h2{font:clamp(26px,4.4vw,32px)/1.1 var(--disp);margin:10px 0 0;font-weight:400}
+.pc .jp{font-size:15px;opacity:.85;margin-top:4px}
+.pc p{margin:10px 0 0;font-size:16px;line-height:1.45}
+.pc .tp{margin-top:8px;font-size:14px;opacity:.85}
+.pc .why{position:absolute;top:24px;left:16px;font-size:13px;font-weight:700;padding:5px 11px;border-radius:999px;background:var(--red);color:#fff}
+.pc .cr{position:absolute;top:24px;right:16px;font-size:13px;color:#fffd;text-decoration:none;padding:4px 10px;border-radius:999px;background:#0006;max-width:55%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stamp{position:absolute;top:70px;font:28px var(--disp);padding:4px 14px;border:4px solid;border-radius:12px;opacity:0;pointer-events:none}
+.stamp.yes{left:22px;color:#3ddc84;transform:rotate(-12deg)}
+.stamp.no{right:22px;color:#ff5a5f;transform:rotate(12deg)}
+.act{display:flex;justify-content:center;align-items:center;gap:18px;margin-top:20px}
+.pb{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--line);background:var(--bg);color:var(--soft);text-decoration:none}
+.pb svg{width:28px;height:28px}
+.pb.yes{width:76px;height:76px;background:var(--red);border-color:var(--red);color:#fff}
+.pb.no{width:76px;height:76px;color:var(--ink)}
+.pb.sm{width:48px;height:48px}.pb.sm svg{width:21px;height:21px}
+.pb:disabled{opacity:.3;cursor:default}
+.end{position:absolute;inset:0;border-radius:24px;border:1px dashed var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:12px;padding:30px;color:var(--soft)}
+.end b{font:24px var(--disp);color:var(--ink);font-weight:400}
+.link{font-size:14px;color:var(--soft);text-decoration:underline;min-height:44px}
+
+.list h2{font-size:15px;color:var(--soft);font-weight:700;margin:0 0 6px;display:flex;justify-content:space-between}
+.city{margin-bottom:34px}
+.pr{display:grid;grid-template-columns:56px minmax(0,1fr) auto auto;gap:14px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.pr .th{width:56px;height:56px;border-radius:12px;background:var(--pc);overflow:hidden;display:grid;place-items:center;color:#fff;font:20px var(--disp)}
+.pr .th img{width:100%;height:100%;object-fit:cover}
+.pr b{display:block;font-weight:700;line-height:1.3}
+.pr span{font-size:14px;color:var(--soft)}
+.pr a,.pr button{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--soft)}
+.pr a:hover,.pr button:hover{background:var(--card);color:var(--ink)}
+.empty{color:var(--soft);padding:18px 0;border-top:1px solid var(--line)}
+
+.pop{position:fixed;top:64px;right:max(20px,calc((100vw - 1180px)/2 + 20px));z-index:60;width:320px;max-width:calc(100vw - 40px);background:var(--bg);border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:0 20px 50px #0003;display:flex;flex-direction:column;gap:10px}
+.pop[hidden]{display:none}
+.pop label{font-size:14px;font-weight:700;display:flex;justify-content:space-between;align-items:center}
+.pop input{height:46px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 12px;width:100%}
+.pop .st{font-size:14px;color:var(--soft)}
+.pop hr{border:0;border-top:1px solid var(--line);margin:4px 0;width:100%}
+.pop .row{text-align:left;padding:10px 4px;border-radius:10px;font-weight:500;min-height:44px}
+.pop .row:hover{background:var(--card)}
+.qi{width:26px;height:26px;border-radius:50%;border:1px solid var(--line);font-size:13px;color:var(--soft);display:grid;place-items:center;text-decoration:none}
+.danger{color:var(--red)}
+.toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:700;z-index:70;font-size:15px;max-width:90vw;text-align:center}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="brand"><b>B</b><span>Basho</span></div>
+  <div class="hd">
+    <div class="seg" id="cities"></div>
+    <button class="saved-n" id="savedBtn" aria-label="Guardados"></button>
+    <button class="gear" id="gear" aria-label="Ajustes"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  </div>
+</div></header>
+
+<div class="pop" id="pop" hidden>
+  <label for="gkey">Clave de Google Maps <a class="qi" href="https://developers.google.com/maps/documentation/javascript/get-api-key" target="_blank" rel="noopener" title="Con una clave de Google Maps (Maps JavaScript API + Places API New) cada lugar muestra sus fotos de Maps. Queda guardada solo en este dispositivo.">?</a></label>
+  <input id="gkey" type="password" autocomplete="off" spellcheck="false" placeholder="AIza…">
+  <div class="st" id="gst">Sin clave: tarjetas sin fotos</div>
+  <hr>
+  <button class="row" id="copy">Copiar mi lista</button>
+  <button class="row" id="again">Volver a ver los que pasé</button>
+  <button class="row danger" id="reset">Borrar likes</button>
+</div>
+
+<main><div class="wrap grid">
+  <div><div class="deck" id="deck"></div><div class="act" id="act"></div></div>
+  <div class="list" id="list"></div>
+</div></main>
+
+<script src="places.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pick = a => a[Math.random() * a.length | 0];
+const PL = window.PLACES, BY = Object.fromEntries(PL.map(p => [p.id, p]));
+const CITY = { tk: 'Tokio', ky: 'Kioto' };
+const CEN = { tk: { lat: 35.681, lng: 139.767 }, ky: { lat: 35.004, lng: 135.768 } };
+const TAGL = { musica: 'música', electronica: 'electrónica', hiphop: 'hip-hop', vivo: 'música en vivo', excursion: 'excursiones', iconico: 'lo clásico', tranqui: 'lugares tranquis', coleccion: 'coleccionar', produccion: 'producción', artesania: 'artesanía', tecnologia: 'tecnología', punto: 'puntos de encuentro', underground: 'lo under', barato: 'lo barato' };
+const tagL = t => TAGL[t] || t;
+const PCOL = ['#e60012', '#f39700', '#00a7db', '#009944', '#9b7cb6', '#00ada9', '#bb641d', '#c9b11c', '#e85298'];
+const kcol = k => { let h = 0; for (const ch of k) h = (h * 31 + ch.charCodeAt(0)) % 997; return PCOL[h % PCOL.length]; };
+const I = {
+  heart: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M12 21s-8-5.2-8-11.3A4.7 4.7 0 0 1 12 7a4.7 4.7 0 0 1 8 2.7C20 15.8 12 21 12 21z"/></svg>',
+  x: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+  undo: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>',
+  pin: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg>'
+};
+
+/* ---------- estado (solo en este dispositivo) ---------- */
+let S = { v: 1, pl: {}, ids: {} };
+try { const l = JSON.parse(localStorage.getItem('basho') || 'null'); if (l && l.v === 1) S = Object.assign(S, l); } catch (e) {}
+const save = () => { try { localStorage.setItem('basho', JSON.stringify(S)); } catch (e) {} };
+let city = 'all', q = [], undo = [], photoIx = 0;
+const val = id => S.pl[id]?.v || 0;
+const query = p => { const b = p.g || p.q || (p.w || p.n).replace(/\s*\(.*\)$/, ''), c = p.c === 'tk' ? 'Tokyo' : 'Kyoto'; return /tokyo|kyoto|osaka|nara|kamakura|uji/i.test(b) ? b : b + ' ' + c; };
+const mapsUrl = p => G.info[p.id]?.url || 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(p.m || query(p));
+
+/* ---------- recomendación ---------- */
+function taste() {
+  const w = {}, k = {}; let likes = 0;
+  for (const id in S.pl) {
+    const p = BY[id], v = S.pl[id].v; if (!p || !v) continue;
+    const x = v > 0 ? 1 : -0.35; if (v > 0) likes++;
+    p.t.forEach(t => w[t] = (w[t] || 0) + x); k[p.k] = (k[p.k] || 0) + x;
+  }
+  return { w, k, likes };
+}
+const score = (p, T) => p.t.reduce((a, t) => a + (T.w[t] || 0), 0) / Math.sqrt(p.t.length) + 0.6 * (T.k[p.k] || 0);
+const why = {};
+function next() {
+  const c = PL.filter(p => !val(p.id) && (city === 'all' || p.c === city) && !q.includes(p.id));
+  if (!c.length) return null;
+  const T = taste();
+  // al principio, y una de cada cinco veces, algo al azar para no encerrarte en un solo gusto
+  if (T.likes < 3 || Math.random() < 0.2) return pick(c).id;
+  const best = c.map(p => [p, score(p, T) + Math.random() * 0.8]).sort((a, b) => b[1] - a[1])[0][0];
+  const tags = best.t.filter(t => (T.w[t] || 0) > 0.9).sort((a, b) => T.w[b] - T.w[a]).slice(0, 2);
+  if (tags.length) why[best.id] = tags.map(tagL).join(' · ');
+  return best.id;
+}
+function fill() {
+  q = q.filter(id => BY[id] && !val(id) && (city === 'all' || BY[id].c === city));
+  while (q.length < 2) { const n = next(); if (!n) break; q.push(n); }
+}
+
+/* ---------- fotos de Google Maps ---------- */
+const G = { lib: null, state: 'off', info: {} };
+function gStatus(t) { $('gst').textContent = t; }
+async function gInit() {
+  const key = localStorage.getItem('basho-key');
+  if (!key) { G.state = 'off'; gStatus('Sin clave: tarjetas sin fotos'); return; }
+  G.state = 'loading'; gStatus('Conectando con Google…');
+  window.gm_authFailure = () => { G.state = 'bad'; G.lib = null; gStatus('Google rechazó la clave. Revisá que tenga activadas Maps JavaScript API y Places API (New).'); toast('La clave de Google no funciona'); render(); };
+  try {
+    await new Promise((res, rej) => {
+      window.__gReady = res;
+      const s = document.createElement('script');
+      s.src = 'https://maps.googleapis.com/maps/api/js?key=' + encodeURIComponent(key) + '&v=weekly&loading=async&language=es&callback=__gReady';
+      s.onerror = rej; document.head.append(s);
+    });
+    G.lib = await google.maps.importLibrary('places');
+    if (G.state !== 'bad') { G.state = 'on'; gStatus('Fotos de Google Maps activadas'); }
+    render();
+  } catch (e) { G.state = 'bad'; gStatus('No se pudo cargar Google Maps. ¿Hay internet?'); }
+}
+const gReq = {};
+function gPlace(p) {
+  if (G.state !== 'on' || !G.lib) return Promise.resolve(null);
+  if (!gReq[p.id]) gReq[p.id] = (async () => {
+    const { Place } = G.lib; let place;
+    if (S.ids[p.id]) { place = new Place({ id: S.ids[p.id] }); await place.fetchFields({ fields: ['photos', 'googleMapsURI'] }); }
+    else {
+      const r = await Place.searchByText({ textQuery: query(p), fields: ['id', 'photos', 'googleMapsURI'], maxResultCount: 1, locationBias: { center: CEN[p.c], radius: 40000 } });
+      place = r.places?.[0]; if (!place) return (G.info[p.id] = { photos: [] });
+      S.ids[p.id] = place.id; save();
+    }
+    return (G.info[p.id] = {
+      url: place.googleMapsURI,
+      photos: (place.photos || []).slice(0, 6).map(ph => ({ u: ph.getURI({ maxWidth: 1000, maxHeight: 1000 }), by: ph.authorAttributions?.[0]?.displayName || '', byU: ph.authorAttributions?.[0]?.uri || '' }))
+    });
+  })().catch(e => {
+    console.warn(p.id, e); delete gReq[p.id];
+    const m = String(e?.message || e);
+    if (/API key|PERMISSION_DENIED|REQUEST_DENIED|not authorized|billing/i.test(m) && G.state === 'on') {
+      G.state = 'bad'; G.lib = null;
+      gStatus(/billing/i.test(m) ? 'Google pide activar la facturación del proyecto.' : /not authorized|PERMISSION|DENIED/i.test(m) ? 'La clave no tiene permiso para Places API (New). Activala en Google Cloud.' : 'Google rechazó la clave. Revisá que esté bien copiada.');
+      toast('La clave de Google no funciona: mirá ⚙', 4000);
+    }
+    return null;
+  });
+  return gReq[p.id];
+}
+
+/* ---------- vista ---------- */
+function card(p, under) {
+  return `<article class="pc${under ? ' under' : ''}" ${under ? 'aria-hidden="true"' : 'id="card"'} data-id="${p.id}" style="--pc:${kcol(p.k)}">
+    <div class="none"><span style="font-size:${p.jp.length <= 6 ? 64 : p.jp.length <= 12 ? 46 : 34}px">${esc(p.jp)}</span></div>
+    <div class="ph"></div><div class="shade"></div><div class="bars"></div>
+    ${!under && why[p.id] ? `<span class="why" title="Te lo muestro porque te gustaron lugares de ${esc(why[p.id])}">Para vos</span>` : ''}
+    <div class="meta"><span class="kc">${esc(p.k)} · ${CITY[p.c]}</span><h2>${esc(p.n)}</h2><div class="jp">${esc(p.jp)} · ${esc(p.a)}</div><p>${esc(p.d)}</p>${p.tip ? `<div class="tp">${esc(p.tip)}</div>` : ''}</div>
+    <span class="stamp yes">ME GUSTA</span><span class="stamp no">PASO</span>
+  </article>`;
+}
+function render() {
+  fill();
+  const liked = PL.filter(p => val(p.id) > 0), passed = PL.filter(p => val(p.id) < 0).length;
+  const cur = BY[q[0]], nx = BY[q[1]];
+  $('cities').innerHTML = [['all', 'Todo'], ['tk', 'Tokio'], ['ky', 'Kioto']].map(([k, l]) => `<button data-city="${k}" aria-pressed="${city === k}">${l}</button>`).join('');
+  $('savedBtn').innerHTML = `${I.heart}<b>${liked.length}</b>`;
+  $('deck').innerHTML = cur ? (nx ? card(nx, true) : '') + card(cur)
+    : `<div class="end"><b>Viste todo</b>${passed ? `<button class="link" data-again>Volver a ver los ${passed} que pasaste</button>` : ''}</div>`;
+  $('act').innerHTML = `<button class="pb no" data-v="-1" aria-label="Paso" title="Paso (←)" ${cur ? '' : 'disabled'}>${I.x}</button>
+    <button class="pb sm" data-undo aria-label="Deshacer" title="Deshacer" ${undo.length ? '' : 'disabled'}>${I.undo}</button>
+    ${cur ? `<a class="pb sm" id="maps" href="${esc(mapsUrl(cur))}" target="_blank" rel="noopener" aria-label="Ver en Google Maps" title="Ver en Google Maps">${I.pin}</a>` : ''}
+    <button class="pb yes" data-v="1" aria-label="Me gusta" title="Me gusta (→)" ${cur ? '' : 'disabled'}>${I.heart}</button>`;
+  $('list').innerHTML = ['tk', 'ky'].map(c => {
+    const L = liked.filter(p => p.c === c).sort((a, b) => a.k.localeCompare(b.k));
+    return `<div class="city"><h2><span>${CITY[c]}</span><span>${L.length}</span></h2>${L.length ? L.map(p => `<div class="pr"><div class="th" style="--pc:${kcol(p.k)}" data-th="${p.id}">${esc(p.jp[0])}</div><div><b>${esc(p.n)}</b><span>${esc(p.k)} · ${esc(p.a)}</span></div><a href="${esc(mapsUrl(p))}" target="_blank" rel="noopener" aria-label="Ver ${esc(p.n)} en Google Maps" title="Ver en Google Maps">${I.pin}</a><button data-drop="${p.id}" aria-label="Sacar ${esc(p.n)}" title="Sacar de guardados">${I.x}</button></div>`).join('') : '<div class="empty">Todavía nada. Deslizá a la derecha lo que te guste.</div>'}</div>`;
+  }).join('');
+  photoIx = 0;
+  if (cur) { showPhotos(cur, $('card')); mount($('card')); }
+  if (nx) showPhotos(nx, document.querySelector('.pc.under'));
+  liked.forEach(p => { const i = G.info[p.id]; if (i?.photos?.[0]) setThumb(p.id, i.photos[0].u); });
+}
+function setThumb(id, u) { const el = document.querySelector(`[data-th="${id}"]`); if (el && !el.querySelector('img')) el.innerHTML = `<img src="${esc(u)}" alt="" loading="lazy">`; }
+async function showPhotos(p, el) {
+  const info = await gPlace(p);
+  if (!info || !el.isConnected || !info.photos.length) return;
+  const n = info.photos.length;
+  el.querySelector('.bars').innerHTML = n > 1 ? info.photos.map((_, i) => `<i class="${i === 0 ? 'on' : ''}"></i>`).join('') : '';
+  setPhoto(el, info, 0);
+  const a = $('maps'); if (a && el.id === 'card' && info.url) a.href = info.url;
+  if (val(p.id) > 0) setThumb(p.id, info.photos[0].u);
+}
+function setPhoto(el, info, i) {
+  const ph = info.photos[i], box = el.querySelector('.ph');
+  const img = new Image(); img.alt = ''; img.src = ph.u;
+  img.onload = () => { img.classList.add('on'); [...box.children].slice(0, -1).forEach(x => setTimeout(() => x.remove(), 300)); };
+  box.append(img);
+  el.querySelectorAll('.bars i').forEach((b, j) => b.classList.toggle('on', j === i));
+  el.querySelector('.cr')?.remove();
+  if (el.id === 'card') el.insertAdjacentHTML('beforeend', `<a class="cr" href="${esc(ph.byU || info.url || '#')}" target="_blank" rel="noopener" title="Foto de ${esc(ph.by)} en Google Maps">${esc(ph.by || 'Google Maps')}</a>`);
+}
+function flip(dir) {
+  const el = $('card'); if (!el) return;
+  const info = G.info[el.dataset.id]; if (!info || info.photos.length < 2) return;
+  photoIx = (photoIx + dir + info.photos.length) % info.photos.length; setPhoto(el, info, photoIx);
+}
+
+/* ---------- swipe ---------- */
+function vote(v) {
+  const el = $('card'); if (!el || el.dataset.gone) return;
+  el.dataset.gone = 1; const id = el.dataset.id;
+  el.classList.remove('drag', 'snap'); el.classList.add('fly');
+  el.style.transform = `translateX(${v * 140}%) rotate(${v * 18}deg)`; el.style.opacity = 0;
+  el.querySelector('.stamp.' + (v > 0 ? 'yes' : 'no')).style.opacity = 1;
+  setTimeout(() => { S.pl[id] = { v, at: Date.now() }; undo.push(id); if (undo.length > 30) undo.shift(); q.shift(); save(); render(); }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 260);
+}
+function doUndo() { const id = undo.pop(); if (!id) return; S.pl[id] = { v: 0, at: Date.now() }; q = [id, ...q.filter(x => x !== id)].slice(0, 2); save(); render(); }
+function mount(el) {
+  let x0 = 0, y0 = 0, dx = 0, on = false, pid = null;
+  const yes = el.querySelector('.stamp.yes'), no = el.querySelector('.stamp.no');
+  el.addEventListener('pointerdown', e => { if (e.target.closest('a') || e.button > 0) return; on = true; pid = e.pointerId; x0 = e.clientX; y0 = e.clientY; dx = 0; el.classList.add('drag'); el.classList.remove('snap'); });
+  el.addEventListener('pointermove', e => {
+    if (!on || e.pointerId !== pid) return;
+    dx = e.clientX - x0; const dy = e.clientY - y0;
+    if (Math.abs(dx) > 8 && !el.hasPointerCapture(pid)) el.setPointerCapture(pid);
+    el.style.transform = `translate(${dx}px,${dy * .15}px) rotate(${dx / 18}deg)`;
+    yes.style.opacity = Math.max(0, Math.min(1, dx / 90)); no.style.opacity = Math.max(0, Math.min(1, -dx / 90));
+  });
+  const end = e => {
+    if (!on) return; on = false; el.classList.remove('drag');
+    if (Math.abs(dx) > Math.min(110, el.clientWidth * .28)) return vote(dx > 0 ? 1 : -1);
+    el.classList.add('snap'); el.style.transform = ''; yes.style.opacity = no.style.opacity = 0;
+    // toque sin arrastrar: mitad izquierda / derecha cambia de foto
+    if (Math.abs(dx) < 6 && e.type === 'pointerup') { const r = el.getBoundingClientRect(); flip(e.clientX - r.left < r.width / 2 ? -1 : 1); }
+  };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+}
+
+/* ---------- eventos ---------- */
+let toastT;
+function toast(t, ms = 2600) { let el = document.querySelector('.toast'); if (!el) { el = document.createElement('div'); el.className = 'toast'; document.body.append(el); } el.textContent = t; clearTimeout(toastT); toastT = setTimeout(() => el.remove(), ms); }
+document.addEventListener('click', ev => {
+  const t = ev.target.closest('button'); if (!t) { if (!ev.target.closest('#pop')) $('pop').hidden = true; return; }
+  const d = t.dataset;
+  if (t.id !== 'gear' && !t.closest('#pop')) $('pop').hidden = true;
+  if (d.v) return vote(+d.v);
+  if ('undo' in d) return doUndo();
+  if (d.city) { city = d.city; q = []; return render(); }
+  if (d.drop) { S.pl[d.drop] = { v: -1, at: Date.now() }; save(); return render(); }
+  if ('again' in d || t.id === 'again') { for (const k in S.pl) if (S.pl[k].v < 0) S.pl[k] = { v: 0, at: Date.now() }; q = []; save(); $('pop').hidden = true; return render(); }
+  if (t.id === 'savedBtn') { $('list').scrollIntoView({ behavior: 'smooth' }); return; }
+  if (t.id === 'gear') { $('pop').hidden = !$('pop').hidden; return; }
+  if (t.id === 'copy') {
+    const txt = ['tk', 'ky'].map(c => CITY[c] + '\n' + PL.filter(p => p.c === c && val(p.id) > 0).map(p => `- ${p.n} (${p.k}, ${p.a}): ${mapsUrl(p)}`).join('\n')).join('\n\n');
+    navigator.clipboard?.writeText(txt).then(() => toast('Lista copiada'), () => toast('No se pudo copiar')); return;
+  }
+  if (t.id === 'reset') {
+    if (d.arm) { S.pl = {}; undo = []; q = []; save(); $('pop').hidden = true; render(); toast('Likes borrados'); }
+    else { d.arm = 1; t.textContent = 'Tocá otra vez para confirmar'; setTimeout(() => { t.textContent = 'Borrar likes'; delete t.dataset.arm; }, 3000); }
+  }
+});
+$('gkey').value = localStorage.getItem('basho-key') || '';
+$('gkey').addEventListener('change', e => {
+  const v = e.target.value.trim();
+  try { v ? localStorage.setItem('basho-key', v) : localStorage.removeItem('basho-key'); } catch (er) {}
+  location.reload();
+});
+document.addEventListener('keydown', ev => {
+  if (ev.target.closest?.('input')) return;
+  if (ev.key === 'ArrowRight') vote(1);
+  else if (ev.key === 'ArrowLeft') vote(-1);
+  else if (ev.key === 'ArrowUp') flip(1);
+  else if (ev.key === 'ArrowDown') flip(-1);
+  else if (ev.key === 'Backspace') { ev.preventDefault(); doUndo(); }
+  else if (ev.key === 'Escape') $('pop').hidden = true;
+});
+
+render();
+gInit();
+}
+</script>
+</body>
+</html>
