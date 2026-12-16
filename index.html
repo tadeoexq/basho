@@ -133,11 +133,13 @@ main{padding:28px 0 60px}
 </div></main>
 
 <script src="places.js"></script>
+<script src="photos.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pick = a => a[Math.random() * a.length | 0];
+const PH = window.PHOTOS || {};
 const PL = window.PLACES, BY = Object.fromEntries(PL.map(p => [p.id, p]));
 const CITY = { tk: 'Tokio', ky: 'Kioto' };
 const CEN = { tk: { lat: 35.681, lng: 139.767 }, ky: { lat: 35.004, lng: 135.768 } };
@@ -241,7 +243,8 @@ function gPlace(p) {
 function card(p, under) {
   return `<article class="pc${under ? ' under' : ''}" ${under ? 'aria-hidden="true"' : 'id="card"'} data-id="${p.id}" style="--pc:${kcol(p.k)}">
     <div class="none"><span style="font-size:${p.jp.length <= 6 ? 64 : p.jp.length <= 12 ? 46 : 34}px">${esc(p.jp)}</span></div>
-    <div class="ph"></div><div class="shade"></div><div class="bars"></div>
+    <div class="ph">${PH[p.id] ? `<img class="on" src="img/${p.id}.jpg" alt="">` : ''}</div><div class="shade"></div><div class="bars"></div>
+    ${!under && PH[p.id] ? `<a class="cr" href="${esc(PH[p.id].page)}" target="_blank" rel="noopener" title="Foto: ${esc(PH[p.id].by)} · ${esc(PH[p.id].lic)}">© ${esc(PH[p.id].by)}</a>` : ''}
     ${!under && why[p.id] ? `<span class="why" title="Te lo muestro porque te gustaron lugares de ${esc(why[p.id])}">Para vos</span>` : ''}
     <div class="meta"><span class="kc">${esc(p.k)} · ${CITY[p.c]}</span><h2>${esc(p.n)}</h2><div class="jp">${esc(p.jp)} · ${esc(p.a)}</div><p>${esc(p.d)}</p>${p.tip ? `<div class="tp">${esc(p.tip)}</div>` : ''}</div>
     <span class="stamp yes">ME GUSTA</span><span class="stamp no">PASO</span>
@@ -261,7 +264,7 @@ function render() {
     <button class="pb yes" data-v="1" aria-label="Me gusta" title="Me gusta (→)" ${cur ? '' : 'disabled'}>${I.heart}</button>`;
   $('list').innerHTML = ['tk', 'ky'].map(c => {
     const L = liked.filter(p => p.c === c).sort((a, b) => a.k.localeCompare(b.k));
-    return `<div class="city"><h2><span>${CITY[c]}</span><span>${L.length}</span></h2>${L.length ? L.map(p => `<div class="pr"><div class="th" style="--pc:${kcol(p.k)}" data-th="${p.id}">${esc(p.jp[0])}</div><div><b>${esc(p.n)}</b><span>${esc(p.k)} · ${esc(p.a)}</span></div><a href="${esc(mapsUrl(p))}" target="_blank" rel="noopener" aria-label="Ver ${esc(p.n)} en Google Maps" title="Ver en Google Maps">${I.pin}</a><button data-drop="${p.id}" aria-label="Sacar ${esc(p.n)}" title="Sacar de guardados">${I.x}</button></div>`).join('') : '<div class="empty">Todavía nada. Deslizá a la derecha lo que te guste.</div>'}</div>`;
+    return `<div class="city"><h2><span>${CITY[c]}</span><span>${L.length}</span></h2>${L.length ? L.map(p => `<div class="pr"><div class="th" style="--pc:${kcol(p.k)}" data-th="${p.id}">${PH[p.id] ? `<img src="img/${p.id}.jpg" alt="" loading="lazy">` : esc(p.jp[0])}</div><div><b>${esc(p.n)}</b><span>${esc(p.k)} · ${esc(p.a)}</span></div><a href="${esc(mapsUrl(p))}" target="_blank" rel="noopener" aria-label="Ver ${esc(p.n)} en Google Maps" title="Ver en Google Maps">${I.pin}</a><button data-drop="${p.id}" aria-label="Sacar ${esc(p.n)}" title="Sacar de guardados">${I.x}</button></div>`).join('') : '<div class="empty">Todavía nada. Deslizá a la derecha lo que te guste.</div>'}</div>`;
   }).join('');
   photoIx = 0;
   if (cur) { showPhotos(cur, $('card')); mount($('card')); }
