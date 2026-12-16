@@ -103,6 +103,17 @@ main{padding:28px 0 60px}
 .pop .row:hover{background:var(--card)}
 .qi{width:26px;height:26px;border-radius:50%;border:1px solid var(--line);font-size:13px;color:var(--soft);display:grid;place-items:center;text-decoration:none}
 .danger{color:var(--red)}
+dialog{border:1px solid var(--line);border-radius:20px;background:var(--bg);color:var(--ink);padding:22px;width:min(400px,calc(100vw - 32px))}
+dialog::backdrop{background:#0008}
+dialog h3{margin:0 0 14px;font:20px var(--disp);font-weight:400}
+dialog form{display:flex;flex-direction:column;gap:12px}
+dialog input[type=url]{height:48px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 12px;width:100%}
+.up{display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:12px;border:1px dashed var(--line);font-weight:700;cursor:pointer}
+.up input{display:none}
+.drow{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:4px}
+.drow button{min-height:44px;padding:0 16px;border-radius:12px;font-weight:700}
+.drow .ok{background:var(--red);color:#fff}
+.drow .rm{color:var(--red);margin-right:auto}
 .toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:700;z-index:70;font-size:15px;max-width:90vw;text-align:center}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -127,6 +138,11 @@ main{padding:28px 0 60px}
   <button class="row danger" id="reset">Borrar likes</button>
 </div>
 
+<dialog id="dlg"><h3 id="dlgT">Poner foto</h3><form id="dlgF">
+  <input id="purl" type="url" placeholder="Pegá el link de una imagen" autocomplete="off" title="Click derecho sobre una foto en cualquier web → Copiar dirección de la imagen. Los links de Instagram vencen: mejor subí la imagen.">
+  <label class="up">Subir una imagen<input id="pfile" type="file" accept="image/*"></label>
+  <div class="drow"><button type="button" class="rm" id="pdel">Quitar mi foto</button><button type="button" id="pcancel">Cancelar</button><button class="ok">Guardar</button></div>
+</form></dialog>
 <main><div class="wrap grid">
   <div><div class="deck" id="deck"></div><div class="act" id="act"></div></div>
   <div class="list" id="list"></div>
@@ -151,6 +167,7 @@ const I = {
   heart: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M12 21s-8-5.2-8-11.3A4.7 4.7 0 0 1 12 7a4.7 4.7 0 0 1 8 2.7C20 15.8 12 21 12 21z"/></svg>',
   x: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
   undo: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>',
+  cam: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
   pin: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg>'
 };
 
@@ -162,6 +179,32 @@ let city = 'all', q = [], undo = [], photoIx = 0;
 const val = id => S.pl[id]?.v || 0;
 const query = p => { const b = p.g || p.q || (p.w || p.n).replace(/\s*\(.*\)$/, ''), c = p.c === 'tk' ? 'Tokyo' : 'Kyoto'; return /tokyo|kyoto|osaka|nara|kamakura|uji/i.test(b) ? b : b + ' ' + c; };
 const mapsUrl = p => G.info[p.id]?.url || 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(p.m || query(p));
+
+/* ---------- fotos propias (solo en este dispositivo) ---------- */
+const MY = {};
+const idb = new Promise(res => { try { const r = indexedDB.open('basho', 1); r.onupgradeneeded = () => r.result.createObjectStore('fotos'); r.onsuccess = () => res(r.result); r.onerror = () => res(null); } catch (e) { res(null); } });
+async function myLoad() {
+  const db = await idb; if (!db) return;
+  await new Promise(r => { const q = db.transaction('fotos').objectStore('fotos').openCursor(); q.onsuccess = () => { const c = q.result; if (!c) return r(); MY[c.key] = typeof c.value === 'string' ? c.value : URL.createObjectURL(c.value); c.continue(); }; q.onerror = r; });
+}
+async function mySet(id, v) {
+  const db = await idb; if (!db) { toast('Este navegador no deja guardar fotos'); return false; }
+  const ok = await new Promise(r => { const tx = db.transaction('fotos', 'readwrite'); v == null ? tx.objectStore('fotos').delete(id) : tx.objectStore('fotos').put(v, id); tx.oncomplete = () => r(true); tx.onerror = () => r(false); });
+  if (!ok) { toast('No se pudo guardar la foto'); return false; }
+  if (MY[id]?.startsWith('blob:')) URL.revokeObjectURL(MY[id]);
+  if (v == null) delete MY[id]; else MY[id] = typeof v === 'string' ? v : URL.createObjectURL(v);
+  return true;
+}
+const src = id => MY[id] || (PH[id] ? 'img/' + id + '.jpg' : null);
+const canLoad = u => new Promise(r => { const i = new Image(); i.onload = () => r(true); i.onerror = () => r(false); i.src = u; });
+function shrink(file) {
+  return new Promise((res, rej) => { const i = new Image(); i.onload = () => { const k = Math.min(1, 1200 / Math.max(i.width, i.height)), c = document.createElement('canvas'); c.width = i.width * k; c.height = i.height * k; c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); URL.revokeObjectURL(i.src); c.toBlob(b => b ? res(b) : rej(), 'image/jpeg', .85); }; i.onerror = rej; i.src = URL.createObjectURL(file); });
+}
+let dlgId = null;
+function openDlg(id) {
+  dlgId = id; $('dlgT').textContent = 'Foto de ' + BY[id].n; $('purl').value = MY[id] && !MY[id].startsWith('blob:') ? MY[id] : ''; $('pfile').value = '';
+  $('pdel').hidden = !MY[id]; $('dlg').showModal();
+}
 
 /* ---------- recomendación ---------- */
 function taste() {
@@ -243,8 +286,8 @@ function gPlace(p) {
 function card(p, under) {
   return `<article class="pc${under ? ' under' : ''}" ${under ? 'aria-hidden="true"' : 'id="card"'} data-id="${p.id}" style="--pc:${kcol(p.k)}">
     <div class="none"><span style="font-size:${p.jp.length <= 6 ? 64 : p.jp.length <= 12 ? 46 : 34}px">${esc(p.jp)}</span></div>
-    <div class="ph">${PH[p.id] ? `<img class="on" src="img/${p.id}.jpg" alt="">` : ''}</div><div class="shade"></div><div class="bars"></div>
-    ${!under && PH[p.id] ? `<a class="cr" href="${esc(PH[p.id].page)}" target="_blank" rel="noopener" title="Foto: ${esc(PH[p.id].by)} · ${esc(PH[p.id].lic)}">© ${esc(PH[p.id].by)}</a>` : ''}
+    <div class="ph">${src(p.id) ? `<img class="on" src="${esc(src(p.id))}" alt="">` : ''}</div><div class="shade"></div><div class="bars"></div>
+    ${!under && PH[p.id] && !MY[p.id] ? `<a class="cr" href="${esc(PH[p.id].page)}" target="_blank" rel="noopener" title="Foto: ${esc(PH[p.id].by)} · ${esc(PH[p.id].lic)}">© ${esc(PH[p.id].by)}</a>` : ''}
     ${!under && why[p.id] ? `<span class="why" title="Te lo muestro porque te gustaron lugares de ${esc(why[p.id])}">Para vos</span>` : ''}
     <div class="meta"><span class="kc">${esc(p.k)} · ${CITY[p.c]}</span><h2>${esc(p.n)}</h2><div class="jp">${esc(p.jp)} · ${esc(p.a)}</div><p>${esc(p.d)}</p>${p.tip ? `<div class="tp">${esc(p.tip)}</div>` : ''}</div>
     <span class="stamp yes">ME GUSTA</span><span class="stamp no">PASO</span>
@@ -260,11 +303,12 @@ function render() {
     : `<div class="end"><b>Viste todo</b>${passed ? `<button class="link" data-again>Volver a ver los ${passed} que pasaste</button>` : ''}</div>`;
   $('act').innerHTML = `<button class="pb no" data-v="-1" aria-label="Paso" title="Paso (←)" ${cur ? '' : 'disabled'}>${I.x}</button>
     <button class="pb sm" data-undo aria-label="Deshacer" title="Deshacer" ${undo.length ? '' : 'disabled'}>${I.undo}</button>
+    ${cur ? `<button class="pb sm" data-photo="${cur.id}" aria-label="Poner foto" title="Poner tu propia foto">${I.cam}</button>` : ''}
     ${cur ? `<a class="pb sm" id="maps" href="${esc(mapsUrl(cur))}" target="_blank" rel="noopener" aria-label="Ver en Google Maps" title="Ver en Google Maps">${I.pin}</a>` : ''}
     <button class="pb yes" data-v="1" aria-label="Me gusta" title="Me gusta (→)" ${cur ? '' : 'disabled'}>${I.heart}</button>`;
   $('list').innerHTML = ['tk', 'ky'].map(c => {
     const L = liked.filter(p => p.c === c).sort((a, b) => a.k.localeCompare(b.k));
-    return `<div class="city"><h2><span>${CITY[c]}</span><span>${L.length}</span></h2>${L.length ? L.map(p => `<div class="pr"><div class="th" style="--pc:${kcol(p.k)}" data-th="${p.id}">${PH[p.id] ? `<img src="img/${p.id}.jpg" alt="" loading="lazy">` : esc(p.jp[0])}</div><div><b>${esc(p.n)}</b><span>${esc(p.k)} · ${esc(p.a)}</span></div><a href="${esc(mapsUrl(p))}" target="_blank" rel="noopener" aria-label="Ver ${esc(p.n)} en Google Maps" title="Ver en Google Maps">${I.pin}</a><button data-drop="${p.id}" aria-label="Sacar ${esc(p.n)}" title="Sacar de guardados">${I.x}</button></div>`).join('') : '<div class="empty">Todavía nada. Deslizá a la derecha lo que te guste.</div>'}</div>`;
+    return `<div class="city"><h2><span>${CITY[c]}</span><span>${L.length}</span></h2>${L.length ? L.map(p => `<div class="pr"><div class="th" style="--pc:${kcol(p.k)}" data-th="${p.id}">${src(p.id) ? `<img src="${esc(src(p.id))}" alt="" loading="lazy">` : esc(p.jp[0])}</div><div><b>${esc(p.n)}</b><span>${esc(p.k)} · ${esc(p.a)}</span></div><a href="${esc(mapsUrl(p))}" target="_blank" rel="noopener" aria-label="Ver ${esc(p.n)} en Google Maps" title="Ver en Google Maps">${I.pin}</a><button data-drop="${p.id}" aria-label="Sacar ${esc(p.n)}" title="Sacar de guardados">${I.x}</button></div>`).join('') : '<div class="empty">Todavía nada. Deslizá a la derecha lo que te guste.</div>'}</div>`;
   }).join('');
   photoIx = 0;
   if (cur) { showPhotos(cur, $('card')); mount($('card')); }
@@ -274,7 +318,7 @@ function render() {
 function setThumb(id, u) { const el = document.querySelector(`[data-th="${id}"]`); if (el && !el.querySelector('img')) el.innerHTML = `<img src="${esc(u)}" alt="" loading="lazy">`; }
 async function showPhotos(p, el) {
   const info = await gPlace(p);
-  if (!info || !el.isConnected || !info.photos.length) return;
+  if (!info || !el.isConnected || !info.photos.length || MY[p.id]) return;
   const n = info.photos.length;
   el.querySelector('.bars').innerHTML = n > 1 ? info.photos.map((_, i) => `<i class="${i === 0 ? 'on' : ''}"></i>`).join('') : '';
   setPhoto(el, info, 0);
@@ -334,6 +378,9 @@ document.addEventListener('click', ev => {
   const t = ev.target.closest('button'); if (!t) { if (!ev.target.closest('#pop')) $('pop').hidden = true; return; }
   const d = t.dataset;
   if (t.id !== 'gear' && !t.closest('#pop')) $('pop').hidden = true;
+  if (d.photo) return openDlg(d.photo);
+  if (t.id === 'pcancel') return $('dlg').close();
+  if (t.id === 'pdel') { mySet(dlgId, null).then(() => { $('dlg').close(); render(); }); return; }
   if (d.v) return vote(+d.v);
   if ('undo' in d) return doUndo();
   if (d.city) { city = d.city; q = []; return render(); }
@@ -350,6 +397,16 @@ document.addEventListener('click', ev => {
     else { d.arm = 1; t.textContent = 'Tocá otra vez para confirmar'; setTimeout(() => { t.textContent = 'Borrar likes'; delete t.dataset.arm; }, 3000); }
   }
 });
+$('dlgF').addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = $('pfile').files[0], u = $('purl').value.trim();
+  let v = null;
+  if (f) { try { v = await shrink(f); } catch (er) { return toast('No se pudo leer esa imagen'); } }
+  else if (u) { if (!(await canLoad(u))) return toast('Ese link no abre una imagen'); v = u; }
+  else return $('dlg').close();
+  if (await mySet(dlgId, v)) { $('dlg').close(); render(); toast('Foto guardada en este dispositivo'); }
+});
+$('pfile').addEventListener('change', () => { if ($('pfile').files[0]) $('dlgF').requestSubmit(); });
 $('gkey').value = localStorage.getItem('basho-key') || '';
 $('gkey').addEventListener('change', e => {
   const v = e.target.value.trim();
@@ -357,7 +414,7 @@ $('gkey').addEventListener('change', e => {
   location.reload();
 });
 document.addEventListener('keydown', ev => {
-  if (ev.target.closest?.('input')) return;
+  if (ev.target.closest?.('input') || $('dlg').open) return;
   if (ev.key === 'ArrowRight') vote(1);
   else if (ev.key === 'ArrowLeft') vote(-1);
   else if (ev.key === 'ArrowUp') flip(1);
@@ -366,7 +423,7 @@ document.addEventListener('keydown', ev => {
   else if (ev.key === 'Escape') $('pop').hidden = true;
 });
 
-render();
+myLoad().finally(render);
 gInit();
 }
 </script>
