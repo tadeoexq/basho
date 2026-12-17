@@ -191,7 +191,6 @@ window.PLACES = [
 {id:'urbanguild',c:'ky',n:'UrBANGUILD',jp:'アバンギルド',a:'Kiyamachi',k:'Venue',t:['musica','vivo','underground','arte'],d:'Espacio experimental: noise, jazz libre, performance.',q:'Urbanguild Kyoto'},
 {id:'muse',c:'ky',n:'Kyoto MUSE',jp:'京都ミューズ',a:'Shijō',k:'Venue',t:['musica','vivo'],d:'Live house mediana de bandas en el centro.',q:'Kyoto Muse live house'},
 
-{id:'technicscafe',c:'ky',n:'Technics café KYOTO',jp:'テクニクス カフェ キョウト',a:'Shijō-Shinmachi',k:'Café',t:['cafe','musica','gear','tranqui'],d:'Café con equipo Technics de referencia y bandejas SL-1200 para escuchar.',q:'Technics cafe Kyoto'},
 {id:'pinks',c:'ky',n:'Pinks',jp:'ピンクス',a:'Demachiyanagi',k:'Disquería',t:['musica','vinilo','underground'],d:'Disquería nueva (2025) de dos pibes que arrancaron vendiendo por Instagram.',q:'Pinks vinyl store Kyoto'},
 {id:'acehotel',c:'ky',n:'Ace Hotel Kyoto',jp:'エースホテル京都',a:'Karasuma',k:'Venue',t:['musica','hiphop','diseño','bar','vivo'],d:'Lobby con DJ sets y shows gratis; pasaron Knxwledge y gente de Stones Throw.',q:'Ace Hotel Kyoto'},
 
