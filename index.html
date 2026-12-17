@@ -101,6 +101,7 @@ main{padding:28px 0 60px}
 .pop hr{border:0;border-top:1px solid var(--line);margin:4px 0;width:100%}
 .pop .row{text-align:left;padding:10px 4px;border-radius:10px;font-weight:500;min-height:44px}
 .pop .row:hover{background:var(--card)}
+.pop label.row{display:flex;align-items:center;cursor:pointer}
 .qi{width:26px;height:26px;border-radius:50%;border:1px solid var(--line);font-size:13px;color:var(--soft);display:grid;place-items:center;text-decoration:none}
 .danger{color:var(--red)}
 dialog{border:1px solid var(--line);border-radius:20px;background:var(--bg);color:var(--ink);padding:22px;width:min(400px,calc(100vw - 32px))}
@@ -132,6 +133,9 @@ dialog input[type=url]{height:48px;border-radius:12px;border:1px solid var(--lin
   <label for="gkey">Clave de Google Maps <a class="qi" href="https://developers.google.com/maps/documentation/javascript/get-api-key" target="_blank" rel="noopener" title="Con una clave de Google Maps (Maps JavaScript API + Places API New) cada lugar muestra sus fotos de Maps. Queda guardada solo en este dispositivo.">?</a></label>
   <input id="gkey" type="password" autocomplete="off" spellcheck="false" placeholder="AIza…">
   <div class="st" id="gst">Sin clave: tarjetas sin fotos</div>
+  <hr>
+  <label class="row" id="impL" title="Elegí el archivo basho-fotos.zip. Las fotos y puntajes quedan guardados solo en este dispositivo.">Importar fotos (.zip)<input id="imp" type="file" accept=".zip,application/zip" hidden></label>
+  <div class="st" id="impSt"></div>
   <hr>
   <button class="row" id="copy">Copiar mi lista</button>
   <button class="row" id="again">Volver a ver los que pasé</button>
@@ -178,14 +182,51 @@ const save = () => { try { localStorage.setItem('basho', JSON.stringify(S)); } c
 let city = 'all', q = [], undo = [], photoIx = 0;
 const val = id => S.pl[id]?.v || 0;
 const query = p => { const b = p.g || p.q || (p.w || p.n).replace(/\s*\(.*\)$/, ''), c = p.c === 'tk' ? 'Tokyo' : 'Kyoto'; return /tokyo|kyoto|osaka|nara|kamakura|uji/i.test(b) ? b : b + ' ' + c; };
-const mapsUrl = p => G.info[p.id]?.url || 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(p.m || query(p));
+const mapsUrl = p => POS[p.id]?.url || G.info[p.id]?.url || 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(p.m || query(p));
 
 /* ---------- fotos propias (solo en este dispositivo) ---------- */
 const MY = {};
-const idb = new Promise(res => { try { const r = indexedDB.open('basho', 1); r.onupgradeneeded = () => r.result.createObjectStore('fotos'); r.onsuccess = () => res(r.result); r.onerror = () => res(null); } catch (e) { res(null); } });
+const POS = {};
+const idb = new Promise(res => { try { const r = indexedDB.open('basho', 2); r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains('fotos')) d.createObjectStore('fotos'); if (!d.objectStoreNames.contains('postal')) d.createObjectStore('postal'); }; r.onsuccess = () => res(r.result); r.onerror = () => res(null); } catch (e) { res(null); } });
 async function myLoad() {
   const db = await idb; if (!db) return;
   await new Promise(r => { const q = db.transaction('fotos').objectStore('fotos').openCursor(); q.onsuccess = () => { const c = q.result; if (!c) return r(); MY[c.key] = typeof c.value === 'string' ? c.value : URL.createObjectURL(c.value); c.continue(); }; q.onerror = r; });
+  await new Promise(r => { const q = db.transaction('postal').objectStore('postal').openCursor(); q.onsuccess = () => { const c = q.result; if (!c) return r(); posSet(c.key, c.value); c.continue(); }; q.onerror = r; });
+  impStatus();
+}
+function posSet(id, v) {
+  POS[id]?.photos.forEach(ph => URL.revokeObjectURL(ph.u));
+  POS[id] = { url: v.maps || '', r: v.r, photos: v.f.map(b => ({ u: URL.createObjectURL(b), by: '', byU: v.maps || '' })) };
+}
+function impStatus() { const n = Object.keys(POS).length; $('impSt').textContent = n ? n + ' lugares con fotos importadas' : ''; }
+/* lee un .zip (sin comprimir o deflate) y devuelve {nombre: Blob} */
+async function unzip(file) {
+  const buf = await file.arrayBuffer(), dv = new DataView(buf), u8 = new Uint8Array(buf), td = new TextDecoder();
+  let e = buf.byteLength - 22; while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw new Error('no es un zip');
+  let o = dv.getUint32(e + 16, true); const n = dv.getUint16(e + 10, true), out = {};
+  for (let i = 0; i < n; i++) {
+    const meth = dv.getUint16(o + 10, true), size = dv.getUint32(o + 20, true), fl = dv.getUint16(o + 28, true), xl = dv.getUint16(o + 30, true), cl = dv.getUint16(o + 32, true), lo = dv.getUint32(o + 42, true);
+    const name = td.decode(u8.subarray(o + 46, o + 46 + fl)); o += 46 + fl + xl + cl;
+    if (name.endsWith('/')) continue;
+    const st = lo + 30 + dv.getUint16(lo + 26, true) + dv.getUint16(lo + 28, true), raw = u8.slice(st, st + size);
+    const type = /\.png$/i.test(name) ? 'image/png' : /\.json$/i.test(name) ? 'application/json' : 'image/jpeg';
+    out[name] = meth === 0 ? new Blob([raw], { type }) : new Blob([await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()], { type });
+  }
+  return out;
+}
+async function importZip(file) {
+  const db = await idb; if (!db) return toast('Este navegador no deja guardar fotos');
+  $('impSt').textContent = 'Importando…';
+  try {
+    const files = await unzip(file), datos = files['datos.json'] ? JSON.parse(await files['datos.json'].text()) : {}, by = {};
+    for (const [name, b] of Object.entries(files)) { const m = name.match(/^([^/]+)\/[^/]+\.(jpe?g|png|webp)$/i); if (m && BY[m[1]]) (by[m[1]] ||= []).push([name, b]); }
+    const ids = Object.keys(by); if (!ids.length) throw new Error('sin fotos');
+    await new Promise((r, j) => { const tx = db.transaction('postal', 'readwrite'), st = tx.objectStore('postal');
+      ids.forEach(id => { const v = { f: by[id].sort((a, b) => a[0].localeCompare(b[0])).map(x => x[1]), r: datos[id]?.r, maps: datos[id]?.maps }; st.put(v, id); posSet(id, v); });
+      tx.oncomplete = r; tx.onerror = () => j(tx.error); });
+    Object.keys(gReq).forEach(k => delete gReq[k]); impStatus(); render(); toast(ids.length + ' lugares con fotos nuevas');
+  } catch (er) { console.warn(er); impStatus(); toast('No se pudo leer ese archivo'); }
 }
 async function mySet(id, v) {
   const db = await idb; if (!db) { toast('Este navegador no deja guardar fotos'); return false; }
@@ -195,7 +236,7 @@ async function mySet(id, v) {
   if (v == null) delete MY[id]; else MY[id] = typeof v === 'string' ? v : URL.createObjectURL(v);
   return true;
 }
-const src = id => MY[id] || (PH[id] ? 'img/' + id + '.jpg' : null);
+const src = id => MY[id] || POS[id]?.photos[0]?.u || (PH[id] ? 'img/' + id + '.jpg' : null);
 const canLoad = u => new Promise(r => { const i = new Image(); i.onload = () => r(true); i.onerror = () => r(false); i.src = u; });
 function shrink(file) {
   return new Promise((res, rej) => { const i = new Image(); i.onload = () => { const k = Math.min(1, 1200 / Math.max(i.width, i.height)), c = document.createElement('canvas'); c.width = i.width * k; c.height = i.height * k; c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); URL.revokeObjectURL(i.src); c.toBlob(b => b ? res(b) : rej(), 'image/jpeg', .85); }; i.onerror = rej; i.src = URL.createObjectURL(file); });
@@ -256,6 +297,7 @@ async function gInit() {
 }
 const gReq = {};
 function gPlace(p) {
+  if (POS[p.id]) return Promise.resolve(G.info[p.id] = POS[p.id]);
   if (G.state !== 'on' || !G.lib) return Promise.resolve(null);
   if (!gReq[p.id]) gReq[p.id] = (async () => {
     const { Place } = G.lib; let place;
@@ -287,9 +329,9 @@ function card(p, under) {
   return `<article class="pc${under ? ' under' : ''}" ${under ? 'aria-hidden="true"' : 'id="card"'} data-id="${p.id}" style="--pc:${kcol(p.k)}">
     <div class="none"><span style="font-size:${p.jp.length <= 6 ? 64 : p.jp.length <= 12 ? 46 : 34}px">${esc(p.jp)}</span></div>
     <div class="ph">${src(p.id) ? `<img class="on" src="${esc(src(p.id))}" alt="">` : ''}</div><div class="shade"></div><div class="bars"></div>
-    ${!under && PH[p.id] && !MY[p.id] ? `<a class="cr" href="${esc(PH[p.id].page)}" target="_blank" rel="noopener" title="Foto: ${esc(PH[p.id].by)} · ${esc(PH[p.id].lic)}">© ${esc(PH[p.id].by)}</a>` : ''}
+    ${!under && PH[p.id] && !MY[p.id] && !POS[p.id] ? `<a class="cr" href="${esc(PH[p.id].page)}" target="_blank" rel="noopener" title="Foto: ${esc(PH[p.id].by)} · ${esc(PH[p.id].lic)}">© ${esc(PH[p.id].by)}</a>` : ''}
     ${!under && why[p.id] ? `<span class="why" title="Te lo muestro porque te gustaron lugares de ${esc(why[p.id])}">Para vos</span>` : ''}
-    <div class="meta"><span class="kc">${esc(p.k)} · ${CITY[p.c]}</span><h2>${esc(p.n)}</h2><div class="jp">${esc(p.jp)} · ${esc(p.a)}</div><p>${esc(p.d)}</p>${p.tip ? `<div class="tp">${esc(p.tip)}</div>` : ''}</div>
+    <div class="meta"><span class="kc">${esc(p.k)} · ${CITY[p.c]}${POS[p.id]?.r ? ` · ★ ${POS[p.id].r}` : ''}</span><h2>${esc(p.n)}</h2><div class="jp">${esc(p.jp)} · ${esc(p.a)}</div><p>${esc(p.d)}</p>${p.tip ? `<div class="tp">${esc(p.tip)}</div>` : ''}</div>
     <span class="stamp yes">ME GUSTA</span><span class="stamp no">PASO</span>
   </article>`;
 }
@@ -406,6 +448,7 @@ $('dlgF').addEventListener('submit', async e => {
   else return $('dlg').close();
   if (await mySet(dlgId, v)) { $('dlg').close(); render(); toast('Foto guardada en este dispositivo'); }
 });
+$('imp').addEventListener('change', () => { const f = $('imp').files[0]; if (f) importZip(f); $('imp').value = ''; });
 $('pfile').addEventListener('change', () => { if ($('pfile').files[0]) $('dlgF').requestSubmit(); });
 $('gkey').value = localStorage.getItem('basho-key') || '';
 $('gkey').addEventListener('change', e => {
